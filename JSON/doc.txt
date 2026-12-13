@@ -1,0 +1,16 @@
+Widget Keys
+Site key
+0x4AAAAAAGtya2J-dbXynYWp
+Secret key
+0x4AAAAAAGtyawlaR-6A9GqL1Fn0KypLbS4
+3. أين تضعين كل مفتاح؟المفتاحطبيعتهأين يُستخدم؟Site Keyعام (آمن ظهوره في المتصفح)داخل كود الواجهة الأمامية (React) لإظهار مربع التحقق في صفحة التسجيل والدخول.Secret Keyسري جدًا (لا يُرفع على GitHub أبدًا)في الباك إند فقط داخل متغير البيئة TURNSTILE_SECRET_KEY على Render (وفي ملف .env محليًا).
+
+enerated app password
+Your app password for your device
+kfoy gruu cppx fwfy
+How to use it
+Go to the settings for your Google Account in the application or device you are trying to set up. Replace your password with the 16-character password shown above.
+Just like your normal password, this app password grants complete access to your Google Account. You won't need to remember it, so don't write it down or share it with anyone.
+
+
+kfoy gruu cppx fwfy

@@ -1,0 +1,19 @@
+# ملفات الأسرار والمفاتيح
+.env
+.env.*
+!.env.example
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!vercel.json
+
+# بايثون
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Node و Vite
+node_modules/
+dist/

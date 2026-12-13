@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+body {
+  font-family: "Cairo", sans-serif;
+}
+
+.font-serif-ar {
+  font-family: "Amiri", serif;
+}
