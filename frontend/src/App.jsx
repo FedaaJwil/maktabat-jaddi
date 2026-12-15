@@ -122,49 +122,62 @@ function BrandLogo({ size = "md" }) {
 function TurnstileWidget({ onVerify, resetSignal }) {
   const containerRef = useRef(null);
   const widgetIdRef = useRef(null);
+  const onVerifyRef = useRef(onVerify);
+  const [status, setStatus] = useState("loading"); // loading | ready | error
+  const [errorCode, setErrorCode] = useState("");
   const siteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+
+  useEffect(() => {
+    onVerifyRef.current = onVerify;
+  }, [onVerify]);
 
   useEffect(() => {
     if (!siteKey) return;
     let cancelled = false;
+    let timer = null;
 
     const renderWidget = () => {
       if (cancelled || !containerRef.current || !window.turnstile) return;
-      if (widgetIdRef.current !== null) {
-        try {
-          window.turnstile.remove(widgetIdRef.current);
-        } catch {
-          // ignore
-        }
-        widgetIdRef.current = null;
-      }
+      if (widgetIdRef.current !== null) return;
+
+      containerRef.current.innerHTML = "";
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         theme: "light",
         language: "ar",
-        callback: (token) => onVerify(token),
-        "expired-callback": () => onVerify(""),
-        "error-callback": () => onVerify(""),
+        callback: (token) => {
+          setStatus("ready");
+          setErrorCode("");
+          onVerifyRef.current(token);
+        },
+        "expired-callback": () => {
+          onVerifyRef.current("");
+        },
+        "error-callback": (code) => {
+          console.error("Turnstile error code:", code);
+          setStatus("error");
+          setErrorCode(String(code || ""));
+          onVerifyRef.current("");
+        },
       });
+      setStatus("ready");
     };
 
     if (window.turnstile) {
       renderWidget();
     } else {
-      const timer = setInterval(() => {
+      timer = setInterval(() => {
         if (window.turnstile) {
           clearInterval(timer);
+          timer = null;
           renderWidget();
         }
-      }, 250);
-      return () => {
-        cancelled = true;
-        clearInterval(timer);
-      };
+      }, 200);
     }
 
     return () => {
       cancelled = true;
+      if (timer) clearInterval(timer);
       if (widgetIdRef.current !== null && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
@@ -174,7 +187,28 @@ function TurnstileWidget({ onVerify, resetSignal }) {
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey, resetSignal, onVerify]);
+  }, [siteKey]);
+
+  useEffect(() => {
+    if (resetSignal > 0 && widgetIdRef.current !== null && window.turnstile) {
+      try {
+        setStatus("ready");
+        setErrorCode("");
+        window.turnstile.reset(widgetIdRef.current);
+      } catch {
+        // ignore
+      }
+    }
+  }, [resetSignal]);
+
+  const handleManualRetry = () => {
+    if (widgetIdRef.current !== null && window.turnstile) {
+      setStatus("ready");
+      setErrorCode("");
+      onVerifyRef.current("");
+      window.turnstile.reset(widgetIdRef.current);
+    }
+  };
 
   if (!siteKey) {
     return (
@@ -186,7 +220,27 @@ function TurnstileWidget({ onVerify, resetSignal }) {
   }
 
   return (
-    <div ref={containerRef} className="flex justify-center my-2 min-h-[65px]" />
+    <div className="my-2 flex flex-col items-center gap-1.5">
+      {status === "loading" && (
+        <p className="text-xs text-[#6E6254] flex items-center gap-1.5">
+          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+          جارٍ تحميل مربع التحقق البشري...
+        </p>
+      )}
+      <div ref={containerRef} className="flex justify-center min-h-[65px]" />
+      {status === "error" && (
+        <div className="flex items-center gap-2 text-xs text-[#991B1B]">
+          <span>تعذّر التحقق {errorCode ? `(كود: ${errorCode})` : ""}</span>
+          <button
+            type="button"
+            onClick={handleManualRetry}
+            className="underline font-bold cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -304,8 +358,6 @@ function AuthPage({ onAuthSuccess, showToast }) {
                 type="button"
                 onClick={() => {
                   setMode("login");
-                  setTurnstileToken("");
-                  setTurnstileReset((n) => n + 1);
                 }}
                 className={`px-3 py-1.5 rounded-lg transition ${
                   mode === "login"
@@ -319,8 +371,6 @@ function AuthPage({ onAuthSuccess, showToast }) {
                 type="button"
                 onClick={() => {
                   setMode("register");
-                  setTurnstileToken("");
-                  setTurnstileReset((n) => n + 1);
                 }}
                 className={`px-3 py-1.5 rounded-lg transition ${
                   mode === "register"
