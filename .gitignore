@@ -1,4 +1,5 @@
 # ملفات الأسرار والمفاتيح
+.history/
 .env
 .env.*
 !.env.example

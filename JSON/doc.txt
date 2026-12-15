@@ -14,3 +14,8 @@ Just like your normal password, this app password grants complete access to your
 
 
 kfoy gruu cppx fwfy
+
+
+
+
+CRON_SECRET=80e1f2a1ccf8de2533107461dba098d1bc3dbb9485e5c4e8113ec2ac30f92974
