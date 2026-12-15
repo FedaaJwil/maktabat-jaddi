@@ -513,14 +513,22 @@ def get_leaderboard():
 
     board = []
     for u in users:
-        email = str(u["email"]).lower()
+        email = str(u.get("email", "")).strip().lower()
+        # تجاهل أي صف عناوين مكرر أو صف فارغ
+        if not email or email == "email" or str(u.get("points", "")).strip().lower() == "points":
+            continue
+        try:
+            pts = int(u.get("points") or 0)
+        except (ValueError, TypeError):
+            pts = 0
+
         st = monthly_stats.get(email, {"books_this_month": 0, "history_books": 0})
         challenge_completed = st["history_books"] >= 3
         board.append(
             {
                 "id": u["id"],
                 "name": u["name"],
-                "points": int(u.get("points") or 0),
+                "points": pts,
                 "books_this_month": st["books_this_month"],
                 "history_books_this_month": st["history_books"],
                 "challenge_target": 3,
