@@ -1209,6 +1209,7 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("الكل");
   const [libraryFilter, setLibraryFilter] = useState("الكل");
+  const [availableOnly, setAvailableOnly] = useState(false);
   const [visibleCount, setVisibleCount] = useState(24);
 
   useEffect(() => {
