@@ -30,11 +30,20 @@ import { api, getToken, setToken } from "./api";
 const CATEGORIES = [
   "تاريخي",
   "ديني",
+  "روايات",
   "سياسي",
   "قصص",
   "أدبي",
   "فكري",
   "علمي",
+  "تطوير ذات",
+  "علم النفس",
+  "حديث",
+  "تفسير",
+  "فقه",
+  "عقيدة",
+  "سيرة",
+  "تراجم وسير ذاتية",
   "أخرى",
 ];
 
@@ -64,10 +73,18 @@ const QUOTES = {
 const isTruthy = (val) => val === true || String(val).toLowerCase() === "true";
 
 function parseParts(raw) {
-  return String(raw || "")
-    .split(/[,،\s]+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const text = String(raw || "").trim();
+  if (!text) return [];
+  // إذا كانت أرقام أجزاء فقط مثل "1, 2, 4" أو "1-2" نقسّمها لشارات
+  if (/^[\d\s,،\-]+$/.test(text)) {
+    return text
+      .split(/[,،\s]+/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .map((p) => ({ label: `الجزء ${p}`, short: `ج${p}` }));
+  }
+  // إذا كان وصفًا نصيًا مثل "5 مجلدات (موجود 2، 3، 4، 5)" نعرضه كشارة واحدة
+  return [{ label: text, short: text }];
 }
 
 function getDaysLeft(dueDateStr) {
@@ -517,7 +534,8 @@ function BookDetailModal({
       .filter(
         (b) =>
           String(b.id) !== String(book.id) &&
-          (b.category === book.category || b.author === book.author),
+          ((book.category && b.category === book.category) ||
+            (book.author && b.author === book.author)),
       )
       .slice(0, 3);
   }, [allBooks, book]);
@@ -726,7 +744,7 @@ function BookDetailModal({
                           key={idx}
                           className="px-3 py-1 rounded-lg bg-[#1E4638]/10 border border-[#1E4638]/30 text-[#1E4638] text-xs font-bold"
                         >
-                          الجزء {part}
+                          الجزء {part.label}
                         </span>
                       ))
                     ) : (
@@ -1051,12 +1069,12 @@ function BookFormSection({ currentUser, editingBook, onDone, showToast }) {
             />
           </div>
           <div>
-            <label className="block text-sm font-bold mb-1">المؤلف *</label>
+            <label className="block text-sm font-bold mb-1">المؤلف</label>
             <input
               type="text"
-              required
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
+              placeholder="اختياري إذا كان غير محدد"
               className="w-full px-4 py-2.5 rounded-xl border border-[#DFD2BC]"
             />
           </div>
@@ -1191,7 +1209,11 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("الكل");
   const [libraryFilter, setLibraryFilter] = useState("الكل");
-  const [availableOnly, setAvailableOnly] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(24);
+
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [search, categoryFilter, libraryFilter, availableOnly]);
 
   // نوافذ وحالات
   const [selectedBook, setSelectedBook] = useState(null);
@@ -1286,6 +1308,11 @@ export default function App() {
       return true;
     });
   }, [books, search, categoryFilter, libraryFilter, availableOnly]);
+
+  const visibleBooks = useMemo(
+    () => filteredBooks.slice(0, visibleCount),
+    [filteredBooks, visibleCount],
+  );
 
   const pendingForMeCount = useMemo(() => {
     if (!user) return 0;
@@ -1635,88 +1662,110 @@ export default function App() {
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {filteredBooks.map((book) => {
-                    const badge = statusBadge(book.status);
-                    const parts = parseParts(book.available_parts);
-                    return (
-                      <motion.div
-                        key={book.id}
-                        whileHover={{ y: -8, scale: 1.01 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 260,
-                          damping: 20,
-                        }}
-                        onClick={() => setSelectedBook(book)}
-                        className="bg-white rounded-3xl border border-[#E5D9C5] shadow-sm hover:shadow-xl overflow-hidden cursor-pointer flex flex-col"
-                      >
-                        <div className="h-56 bg-[#1E4638] relative overflow-hidden">
-                          {book.cover_url ? (
-                            <img
-                              src={book.cover_url}
-                              alt={book.title}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full p-5 flex flex-col items-center justify-center text-center text-[#FBF7F0]">
-                              <BookMarked className="w-10 h-10 text-[#B67E43] mb-2" />
-                              <h3 className="font-serif-ar text-lg font-bold line-clamp-2">
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#6E6254] px-1">
+                    <span>
+                      عرض {visibleBooks.length} من أصل {filteredBooks.length}{" "}
+                      كتاب
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {visibleBooks.map((book) => {
+                      const badge = statusBadge(book.status);
+                      const parts = parseParts(book.available_parts);
+                      return (
+                        <motion.div
+                          key={book.id}
+                          whileHover={{ y: -8, scale: 1.01 }}
+                          transition={{
+                            type: "spring",
+                            stiffness: 260,
+                            damping: 20,
+                          }}
+                          onClick={() => setSelectedBook(book)}
+                          className="bg-white rounded-3xl border border-[#E5D9C5] shadow-sm hover:shadow-xl overflow-hidden cursor-pointer flex flex-col"
+                        >
+                          <div className="h-56 bg-[#1E4638] relative overflow-hidden">
+                            {book.cover_url ? (
+                              <img
+                                src={book.cover_url}
+                                alt={book.title}
+                                loading="lazy"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full p-5 flex flex-col items-center justify-center text-center text-[#FBF7F0]">
+                                <BookMarked className="w-10 h-10 text-[#B67E43] mb-2" />
+                                <h3 className="font-serif-ar text-lg font-bold line-clamp-2">
+                                  {book.title}
+                                </h3>
+                              </div>
+                            )}
+                            <span
+                              className={`absolute top-3 right-3 text-[11px] font-bold px-2.5 py-1 rounded-full shadow ${badge.cls}`}
+                            >
+                              {badge.text}
+                            </span>
+                            <span className="absolute bottom-3 left-3 text-[11px] font-bold px-2.5 py-1 rounded-full bg-black/60 text-white backdrop-blur-sm">
+                              {book.category || "غير مصنف"}
+                            </span>
+                          </div>
+
+                          <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                            <div>
+                              <h3 className="font-bold text-base text-[#23201D] line-clamp-2">
                                 {book.title}
                               </h3>
+                              <p className="text-xs text-[#6E6254] mt-0.5 line-clamp-1">
+                                {book.author || "غير محدد"}
+                              </p>
                             </div>
-                          )}
-                          <span
-                            className={`absolute top-3 right-3 text-[11px] font-bold px-2.5 py-1 rounded-full shadow ${badge.cls}`}
-                          >
-                            {badge.text}
-                          </span>
-                          <span className="absolute bottom-3 left-3 text-[11px] font-bold px-2.5 py-1 rounded-full bg-black/60 text-white backdrop-blur-sm">
-                            {book.category}
-                          </span>
-                        </div>
 
-                        <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                          <div>
-                            <h3 className="font-bold text-base text-[#23201D] line-clamp-1">
-                              {book.title}
-                            </h3>
-                            <p className="text-xs text-[#6E6254] mt-0.5 line-clamp-1">
-                              {book.author}
-                            </p>
-                          </div>
+                            {isTruthy(book.is_series) && parts.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {parts.slice(0, 5).map((p, i) => (
+                                  <span
+                                    key={i}
+                                    className="text-[10px] px-2 py-0.5 rounded bg-[#F3EAD8] text-[#1E4638] font-bold"
+                                  >
+                                    {p.short}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
 
-                          {isTruthy(book.is_series) && parts.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {parts.slice(0, 5).map((p, i) => (
-                                <span
-                                  key={i}
-                                  className="text-[10px] px-2 py-0.5 rounded bg-[#F3EAD8] text-[#1E4638] font-bold"
-                                >
-                                  ج{p}
-                                </span>
-                              ))}
+                            <div className="pt-2 border-t border-[#EFE6D8] flex items-center justify-between text-xs text-[#8A5A2B] font-bold">
+                              <span className="flex items-center gap-1 truncate">
+                                <Library className="w-3.5 h-3.5 shrink-0" />
+                                {book.library_name}
+                              </span>
+                              <span className="text-[#1E4638] shrink-0">
+                                التفاصيل ←
+                              </span>
                             </div>
-                          )}
-
-                          <div className="pt-2 border-t border-[#EFE6D8] flex items-center justify-between text-xs text-[#8A5A2B] font-bold">
-                            <span className="flex items-center gap-1 truncate">
-                              <Library className="w-3.5 h-3.5 shrink-0" />
-                              {book.library_name}
-                            </span>
-                            <span className="text-[#1E4638] shrink-0">
-                              التفاصيل ←
-                            </span>
                           </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
+                        </motion.div>
+                      );
+                    })}
+                  </div>
+
+                  {visibleCount < filteredBooks.length && (
+                    <div className="flex justify-center pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((c) => c + 24)}
+                        className="px-6 py-3 rounded-2xl bg-white hover:bg-[#1E4638] text-[#1E4638] hover:text-white border-2 border-[#1E4638] font-bold text-sm shadow-sm transition cursor-pointer"
+                      >
+                        عرض المزيد ({filteredBooks.length - visibleCount} كتاب
+                        متبقٍ)
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </motion.div>
           )}
-
           {/* ==================== 2. الاستعارات والموافقات ==================== */}
           {activeTab === "borrowings" && (
             <motion.div
