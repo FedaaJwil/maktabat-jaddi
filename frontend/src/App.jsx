@@ -1250,24 +1250,45 @@ export default function App() {
       .finally(() => setCheckingAuth(false));
   }, []);
 
+  const fetchWithRetry = async (fn, retries = 2, delayMs = 3500) => {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        return await fn();
+      } catch (err) {
+        const isNetworkErr =
+          err?.message === "Failed to fetch" || err?.name === "TypeError";
+        if (!isNetworkErr || attempt === retries) throw err;
+        await new Promise((r) => setTimeout(r, delayMs));
+      }
+    }
+  };
+
   const refreshAll = async () => {
     if (!getToken()) return;
     setLoadingData(true);
     try {
-      const [bks, brws, lb, wl, me] = await Promise.all([
-        api.getBooks(),
-        api.getBorrowings(),
-        api.getLeaderboard(),
-        api.getWishlist(),
-        api.me(),
-      ]);
+      // 1. تحميل الكتب أولًا مع إعادة محاولة تلقائية لو السيرفر يستيقظ
+      const bks = await fetchWithRetry(() => api.getBooks());
       setBooks(bks || []);
-      setBorrowings(brws || []);
-      setLeaderboardData(lb || { month: "", challenge: "", leaderboard: [] });
-      setWishlist(wl || []);
-      setUser(me);
+
+      // 2. تحميل باقي التابات بشكل مستقل حتى لا يُخفي فشل أي تاب الكتب
+      const [brwsRes, lbRes, wlRes, meRes] = await Promise.allSettled([
+        fetchWithRetry(() => api.getBorrowings(), 1),
+        fetchWithRetry(() => api.getLeaderboard(), 1),
+        fetchWithRetry(() => api.getWishlist(), 1),
+        fetchWithRetry(() => api.me(), 1),
+      ]);
+
+      if (brwsRes.status === "fulfilled") setBorrowings(brwsRes.value || []);
+      if (lbRes.status === "fulfilled" && lbRes.value)
+        setLeaderboardData(lbRes.value);
+      if (wlRes.status === "fulfilled") setWishlist(wlRes.value || []);
+      if (meRes.status === "fulfilled" && meRes.value) setUser(meRes.value);
     } catch (err) {
-      showToast(err.message, "error");
+      showToast(
+        "السيرفر قيد التشغيل الآن — انتظري ثوانٍ واضغطي زر التحديث بالأعلى.",
+        "error",
+      );
     } finally {
       setLoadingData(false);
     }
@@ -1646,9 +1667,11 @@ export default function App() {
                 <div className="text-center py-16 bg-white rounded-3xl border border-[#E5D9C5] space-y-3 px-4">
                   <BookOpen className="w-12 h-12 mx-auto text-[#B67E43]" />
                   <p className="font-bold text-lg text-[#1E4638]">
-                    {books.length === 0
-                      ? "الرفوف لا تزال فارغة!"
-                      : "لا توجد كتب مطابقة لبحثك حاليًا."}
+                    {loadingData
+                      ? "جارٍ تحميل الكتب من المكتبة..."
+                      : books.length === 0
+                        ? "الرفوف لا تزال فارغة!"
+                        : "لا توجد كتب مطابقة لبحثك حاليًا."}
                   </p>
                   <p className="font-serif-ar text-sm text-[#6E6254] max-w-md mx-auto">
                     {QUOTES.footer.text} — {QUOTES.footer.author}
